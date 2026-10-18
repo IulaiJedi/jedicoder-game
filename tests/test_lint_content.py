@@ -625,6 +625,40 @@ def test_too_few_remark_variants_detected(tmp_path):
     )
 
 
+def test_quest_completed_needs_variants_without_check_word(tmp_path):
+    """На квесте, закрытом рассказом, проверки не было, и Голокрон берёт
+    только варианты без корня «провер» (#132). Одного такого мало: в Акте 3
+    два квеста рассказом подряд, и Магистр повторил бы ту же строку."""
+    one_safe = (
+        "Проверка прошла с первого раза.\n\n"
+        "Я свою первую проверку запомнил надолго.\n\n"
+        "Засчитано. Я тогда сразу бежал дальше."
+    )
+    broken = list(default_remarks())
+    index = [name for name, _ in broken].index("quest_completed.md")
+    broken[index] = (broken[index][0], remark_text("quest_completed", body=one_safe))
+    _minimal(tmp_path, remark_files=broken)
+    problems = lint_synth(tmp_path)
+    assert any(
+        "quest_completed" in p and "без слов о проверке 1" in p and "минимум 2" in p
+        for p in problems
+    )
+
+
+def test_quest_completed_two_variants_without_check_word_pass(tmp_path):
+    """Два варианта без «провер» — норма, минимум включительный."""
+    two_safe = (
+        "Проверка прошла с первого раза.\n\n"
+        "Засчитано. Я тогда сразу бежал дальше.\n\n"
+        "Готово. Я свой первый такой шаг помню до сих пор."
+    )
+    remarks = list(default_remarks())
+    index = [name for name, _ in remarks].index("quest_completed.md")
+    remarks[index] = (remarks[index][0], remark_text("quest_completed", body=two_safe))
+    _minimal(tmp_path, remark_files=remarks)
+    assert lint_synth(tmp_path) == []
+
+
 def test_wrapped_remark_variant_detected(tmp_path):
     """Перенос внутри варианта — ошибка схемы; линтер называет файл и
     номер варианта, чтобы автору было что чинить."""

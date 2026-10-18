@@ -149,6 +149,14 @@ REMARK_POSITION = {
 # Потолка нет: критерий приёмки говорит только «не меньше трёх».
 REMARK_MIN = 3
 
+# Реплики на зачёт квеста без корня «провер». Квест, закрытый рассказом,
+# проверки не проходил, и Голокрон берёт для него только такие варианты
+# (#132, пометка `acknowledged` записи квеста). Один вариант звучал бы дважды
+# подряд: в Акте 3 два квеста рассказом идут один за другим.
+REMARK_ACK_EVENT = "quest_completed"
+REMARK_ACK_MIN = 2
+REMARK_CHECK_WORD = re.compile(r"[Пп]ровер")
+
 # Идентификатор узла Акта 0 едет в `callback_data` Telegram с префиксом
 # игровой ветки, а у `callback_data` потолок 64 байта. Шаблон держит
 # идентификатор в ASCII, поэтому символы и байты здесь — одно и то же, а
@@ -678,6 +686,15 @@ def _remark_problems(items):
                 "{}: вариантов {}, минимум {} — Магистр повторялся бы через "
                 "раз".format(name, len(item.variants), REMARK_MIN)
             )
+        if item.event == REMARK_ACK_EVENT:
+            safe = [text for text in item.variants if not REMARK_CHECK_WORD.search(text)]
+            if len(safe) < REMARK_ACK_MIN:
+                problems.append(
+                    "{}: вариантов без слов о проверке {}, минимум {} — на "
+                    "квестах рассказом Магистр повторялся бы".format(
+                        name, len(safe), REMARK_ACK_MIN
+                    )
+                )
         seen_variants = set()
         for number, text in enumerate(item.variants, 1):
             # Копия строки — вариант по счёту, но не по смыслу: минимум
