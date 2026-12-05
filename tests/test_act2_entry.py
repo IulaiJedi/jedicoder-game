@@ -195,7 +195,7 @@ def test_enter_act2_prints_five_quests_in_words_and_gives_the_handoff(game, proj
     # Человеку — слова: ни кодов квестов, ни имён ручек, ни команды приёма.
     for quest_id in QUESTS:
         assert quest_id not in out
-    assert "handoff" not in out and "/jedicoder:" not in out.split("Книга")[0]
+    assert "handoff" not in out and "/jedicoder:" not in out
 
     data = st.load(game.state_path)
     assert data["current_act"] == 2

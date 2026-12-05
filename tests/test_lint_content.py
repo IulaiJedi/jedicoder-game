@@ -369,7 +369,7 @@ def test_playable_act_without_quest_tasks_detected(tmp_path):
 def test_quest_tasks_obey_the_language_rules(tmp_path):
     """Задание печатается человеку до первого ранга — и меряется как текст."""
     acts_ = default_acts()
-    tasks = ['"Открой Книгу и вступи в клуб."'] + [
+    tasks = ['"Возьми ключ привязки и вступи в клуб."'] + [
         '"Задание {}."'.format(i) for i in range(1, 5)
     ]
     acts_[0] = (acts_[0][0], act_text(
@@ -377,7 +377,7 @@ def test_quest_tasks_obey_the_language_rules(tmp_path):
     ))
     _minimal(tmp_path, act_files=acts_)
     problems = lint_synth(tmp_path)
-    assert any("задания квестов" in p and "Книг" in p for p in problems), problems
+    assert any("задания квестов" in p and "клуб" in p for p in problems), problems
 
 
 def test_missing_act_file_detected(tmp_path):

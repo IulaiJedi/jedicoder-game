@@ -7,7 +7,6 @@
 import calendar
 import json
 import os
-import shutil
 import subprocess
 import sys
 import time
@@ -20,13 +19,14 @@ from jedicoder import state as st  # noqa: E402
 
 SUBCOMMANDS = (
     "status", "contract", "enter", "check", "seen", "ack", "project", "track",
-    "artifact", "debrief", "scroll", "link", "sync", "finale", "book", "root",
+    "artifact", "debrief", "scroll", "link", "sync", "finale", "root",
     "reset", "recipe", "face", "tools", "tool",
 )
 
-# Адрес сайта: на нём живёт Книга — разворот главы в браузере. Переменная
-# окружения — по образцу sync.endpoint(): нужна тестам и локальной проверке,
-# падавану про неё знать незачем.
+# Адрес сайта: на нём страницы финала и обучения. Переменная окружения — по
+# образцу sync.endpoint(): нужна тестам и локальной проверке, падавану про неё
+# знать незачем. Книги — разворота главы в браузере — с выпуска 0.12.3 нет:
+# страницу на сайте удалили 2026-11-02, и игра её не называет.
 DEFAULT_SITE_URL = "https://jedicoder.store"
 
 # Бот игры — ссылкой в каждой строке, где звучит /link: «ключ выдаёт бот»
@@ -35,11 +35,9 @@ DEFAULT_SITE_URL = "https://jedicoder.store"
 BOT_URL = "https://t.me/Jedicoderstore_bot"
 
 # Метка, которую ставит десктопный Голокрон, запуская Claude Code у себя в
-# Верстаке (golokron/src/main/workbench/launch.ts, GOLOKRON_MARK). Внутри
-# него Книга в браузере не нужна: разворот главы, доску квестов и счётчики
-# показывает Сцена справа — то же самое, только рядом с терминалом. Вопрос
-# «открывать ли Книгу» падавану внутри Голокрона звучит как «открыть
-# Голокрон в браузере?» — живой прогон 2026-09-10 — и не задаётся.
+# Верстаке (golokron/src/main/workbench/launch.ts, GOLOKRON_MARK). По ней
+# `reset` говорит перезапустить приложение, а снимок Лица считает сессию
+# игровой.
 GOLOKRON_MARK = game_session.GOLOKRON_MARK
 
 
@@ -1105,86 +1103,6 @@ def _club_url():
     return "{}?start={}".format(BOT_URL, CLUB_START)
 
 
-def _book_url(data, act=None):
-    """Ссылка на разворот главы. Ключ уходит СЕГМЕНТОМ ПУТИ, не '?key='.
-
-    Причина не косметическая: explorer.exe не открывает URL с query-строкой,
-    вместо браузера вылезает окно Проводника (microsoft/WSL#3832). Маршрут
-    спроектирован под ограничение опенера, а не чинится потом.
-
-    Номер акта — тем же способом, третьим сегментом, и ТОЛЬКО вместе с
-    ключом: адрес /kniga/2 без ключа попал бы в роут kniga/:linkKey, «2»
-    прочиталось бы как ключ, и падаван получил бы «Эта глава не открылась»
-    вместо витрины.
-    """
-    base = _site_base()
-    key = data.get("link_key")
-    if key and _valid_key(key):
-        if act:
-            return "{}/kniga/{}/{}".format(base, key, act)
-        return "{}/kniga/{}".format(base, key)
-    return "{}/kniga".format(base)
-
-
-def _is_wsl():
-    if os.environ.get("WSL_DISTRO_NAME") or os.environ.get("WSL_INTEROP"):
-        return True
-    try:
-        with open("/proc/version", "r") as handle:
-            return "microsoft" in handle.read().lower()
-    except OSError:
-        return False
-
-
-def _openers():
-    """Кандидаты в порядке предпочтения. Платформа раньше POSIX-универсалий:
-    поставленный руками xdg-open на WSL находится и проваливается
-    (microsoft/WSL#8892), поэтому проверять его первым нельзя."""
-    if _is_wsl():
-        # cmd.exe последним и с cwd=/mnt/c: из линуксового каталога он
-        # печатает предупреждение про UNC-пути, а нам нужна тишина.
-        return [["wslview"], ["explorer.exe"], ["cmd.exe", "/c", "start", ""]]
-    if sys.platform == "darwin":
-        return [["open"]]
-    if sys.platform == "win32":
-        return []          # там отдельная ветка через os.startfile
-    return [["xdg-open"], ["gio", "open"]]
-
-
-def _open_in_browser(url):
-    """Best-effort. Ничего не печатает, ничего не возвращает, не бросает.
-
-    webbrowser из stdlib здесь не годится, хотя правило нуля зависимостей и
-    не нарушает: на WSL — основном целевом окружении — он возвращает True,
-    ничего не открыв, и печатает чужую диагностику в терминал падавана
-    (проверено вживую 2026-07-31, cpython#89752 открыт с 2021 года).
-
-    Исход намеренно не проверяется: explorer.exe возвращает 1 при успешном
-    открытии (microsoft/WSL#6565), поэтому любая проверка кода возврата
-    печатала бы падавану ложь. Ссылка напечатана строкой выше — этого хватает.
-    """
-    try:
-        if sys.platform == "win32" and hasattr(os, "startfile"):
-            os.startfile(url)
-            return
-        for command in _openers():
-            if shutil.which(command[0]) is None:
-                continue
-            try:
-                subprocess.Popen(
-                    command + [url],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    stdin=subprocess.DEVNULL, start_new_session=True,
-                    cwd="/mnt/c" if command[0] == "cmd.exe" else None,
-                )
-                return
-            except OSError:
-                continue
-    except Exception:
-        # Тот же закон, что у хуков: не смог открыть — не мешаю.
-        return
-
-
 def _parse_act(raw):
     try:
         return int(raw)
@@ -1232,31 +1150,11 @@ def _act_rank_line(data, act_rank):
     )
 
 
-#: Блок о Книге на экране входа в акт — человеку и словами (#103). Имён
-#: ручек здесь нет: ответ и ключ человек говорит Claude, а чем их записать,
-#: модель знает из скилла акта и скилла `core`. `/link` — команда бота в
-#: Телеграме: её человек набирает сам.
-#:
-#: Имя — из словаря сайта (CONTEXT.md, «Книга»): «Голокрон» там — десктопное
-#: приложение, и звать так же браузерную книгу нельзя.
-BOOK_KEY_HINT = (
-    "Пройденные квесты появятся в Книге, когда игра узнает ключ. Ключ выдаёт бот {} "
-    "командой /link — назови его Claude."
-)
-BOOK_QUESTION = (
-    "Открывать Книгу в браузере на входе в каждый акт? Ответь Claude: да "
-    "или нет."
-)
-
-
 def _cmd_enter(args, state_path, content_root, quests_root):
     if not args:
         print("Укажи номер акта: enter 1")
         return 1
     data = _load(state_path)
-    # Читаем флаг до любой мутации: ниже мы сами поставим его в True, и
-    # тогда «спрашивали ли раньше» будет уже не отличить.
-    asked_before = bool(data.get("book_asked"))
     try:
         act = _parse_act(args[0])
     except ValueError as exc:
@@ -1349,19 +1247,6 @@ def _cmd_enter(args, state_path, content_root, quests_root):
         project_path = (data.get("project") or {}).get("path")
         if project_path:
             prev_entry["claude_md_sha"] = _claude_md_sha(project_path)
-    # Флаг «вопрос напечатан» вносится в тот же data, что уходит в st.save
-    # ниже: вторая запись состояния расширила бы окно гонки долга №8, а
-    # печатать вопрос дважды нельзя. Внутри Голокрона вопрос не задаётся и
-    # флаг не ставится: выйдя в обычный терминал, падаван его услышит.
-    #
-    # До первого ранга Книга и привязка не звучат вовсе (ADR-0014): Юнлинг
-    # входит в Акт 1 и получает две фразы катсцены и список квестов; вопрос
-    # про Книгу ждёт его на входе в Акт 2, уже Искателем. Порог — ранг, а не
-    # номер акта: Искатель, вернувшийся в Акт 1, слышит то же, что в Акте 2.
-    inside_golokron = _inside_golokron()
-    past_first_rank = data.get("rank", st.RANK_YOUNGLING) != st.RANK_YOUNGLING
-    if not asked_before and not inside_golokron and past_first_rank:
-        data["book_asked"] = True
     st.save(data, state_path)
     info = ranks.ACTS[act]
     print("Акт {}. {} — начат.".format(act, info["title"]))
@@ -1400,31 +1285,11 @@ def _cmd_enter(args, state_path, content_root, quests_root):
             "Приём этого акта: {} — готовый способ работы, зовётся этой "
             "командой.".format(artifact_command(info["artifact"]))
         )
-    if inside_golokron or not past_first_rank:
-        # Книгу показывает Сцена справа; ни ссылки, ни вопроса, ни вкладки.
-        # Юнлингу — по той же причине, что и флаг выше: до первого ранга
-        # о Книге и привязке не слышно.
-        return 0
-    print("")
-    # Книга — одним предложением после первого ранга (language.md): что это
-    # и где; первое место, где падаван видит это слово, — значит здесь и
-    # глосса. Ниже — то же про привязку, тоже одной строкой.
-    print(
-        "Книга — те же акты страницами в браузере: {}".format(
-            _book_url(data, act)
-        )
-    )
-    if not data.get("link_key"):
-        print(BOOK_KEY_HINT.format(BOT_URL))
-    if not asked_before:
-        # input() здесь невозможен: cli.py запускается инструментом Bash из
-        # bash-блока скилла, TTY нет, и input() либо повиснет, либо бросит
-        # EOFError. Тот же приём, что у project db / track / project deploy:
-        # печатает вопрос CLI, задаёт его падавану модель, пишет ответ ручка.
-        print("")
-        print(BOOK_QUESTION)
-    if data.get("book_open") is True:
-        _open_in_browser(_book_url(data, act))
+    # Экран кончается приёмом на любом ранге, в приложении и вне его. Блок о
+    # Книге — ссылка, строка о ключе от бота и вопрос «открывать ли в
+    # браузере» — убран в 0.12.3: страницы Книги на сайте больше нет
+    # (2026-11-02), а без Голокрона игра не предлагается (2026-11-16). Поля
+    # `book_open` и `book_asked` в сохранении остались, их никто не читает.
     return 0
 
 
@@ -3450,9 +3315,6 @@ def _cmd_sync(args, state_path, content_root, quests_root):
     return 1
 
 
-BOOK_ANSWERS = {"yes": True, "no": False}
-
-
 def _cmd_reset(args, state_path, content_root, quests_root):
     """Начать игру заново: сохранение уходит в архив, не в корзину.
 
@@ -3528,43 +3390,6 @@ def _cmd_reset(args, state_path, content_root, quests_root):
         print("Теперь закрой Голокрон целиком и открой заново — он спросит папку проекта и всё остальное с начала.")
     else:
         print("Новая игра начнётся с первой же команды: /jedicoder:start.")
-    return 0
-
-
-def _cmd_book(args, state_path, content_root, quests_root):
-    """Ответ падавана про Книгу: открывать вкладку или нет.
-
-    Спрашивает модель, отвечает эта ручка — input() из cli.py невозможен
-    (TTY нет). Запись идёт через st.update_state: новый код обязан ходить
-    под файловой блокировкой, а не повторять load→save (долг №8).
-    """
-    if not args:
-        data = _load(state_path)
-        answer = data.get("book_open")
-        if answer is True:
-            print("Книга: открывается сама на входе в главу.")
-        elif answer is False:
-            print("Книга: сама не открывается, ссылку печатаю.")
-        else:
-            print("Книга: не отвечено.")
-            print("book yes — открывать вкладку; book no — не открывать.")
-        return 0
-    choice = args[0]
-    if choice not in BOOK_ANSWERS:
-        # Состояние не трогаем: мусорное значение не должно затирать выбор.
-        print(
-            "Не знаю ответ {!r}. Допустимые: yes, no.".format(choice)
-        )
-        return 1
-    with st.update_state(state_path) as fresh:
-        fresh["book_open"] = BOOK_ANSWERS[choice]
-        # Отвеченный вопрос больше не задаётся, даже если падаван ответил
-        # раньше, чем игра успела спросить.
-        fresh["book_asked"] = True
-    if BOOK_ANSWERS[choice]:
-        print("Книгу буду открывать на входе в каждую главу.")
-    else:
-        print("Не буду открывать — ссылку на Книгу всё равно напечатаю.")
     return 0
 
 
@@ -3878,7 +3703,6 @@ HANDLERS = {
     "link": _cmd_link,
     "sync": _cmd_sync,
     "finale": _cmd_finale,
-    "book": _cmd_book,
     "reset": _cmd_reset,
     "recipe": _cmd_recipe,
     "face": _cmd_face,

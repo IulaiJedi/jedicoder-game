@@ -202,33 +202,6 @@ def test_enter_screen_word_for_word(game):
     assert machine_words(out) == []
 
 
-def test_enter_act2_screen_ends_with_the_book_in_words(game, project):
-    """Вне приложения вход в акт после первого ранга говорит о Книге.
-
-    Весь экран — человеку: вопрос задан словами, ответ он говорит Claude.
-    Чем ответ записать, модель знает из скилла акта.
-    """
-    walk_act1(game, project())
-    code, out = game("enter", "2")
-    assert code == 0
-    assert out.splitlines()[-5:] == [
-        "",
-        "Книга — те же акты страницами в браузере: https://jedicoder.store/kniga",
-        "Пройденные квесты появятся в Книге, когда игра узнает ключ. Ключ "
-        "выдаёт бот https://t.me/Jedicoderstore_bot командой /link — назови "
-        "его Claude.",
-        "",
-        "Открывать Книгу в браузере на входе в каждый акт? Ответь Claude: "
-        "да или нет.",
-    ]
-    assert machine_words(out) == []
-    # Спрошено один раз: повторный вход вопроса не повторяет.
-    code, again = game("enter", "2")
-    assert code == 0
-    assert cli.BOOK_QUESTION not in again and "Книга —" in again
-    assert machine_words(again) == []
-
-
 def test_cutscene_comes_before_the_quest_list(game):
     """Катсцена — две фразы, дальше список квестов (language.md)."""
     _, out = game("enter", "1")

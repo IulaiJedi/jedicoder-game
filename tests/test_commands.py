@@ -293,19 +293,6 @@ def test_no_skill_claims_the_padawan_types_files():
     )
 
 
-def test_book_answer_command_named_in_every_act_skill():
-    """input() из cli.py невозможен: TTY нет. Ответ про Голокрон пишет
-    только ручка, и назвать её обязан скилл — иначе вопрос без ответа."""
-    missing = []
-    for info in sorted(ranks.ACTS.values(), key=lambda item: item["slug"]):
-        text = (PLUGIN / "skills" / info["slug"] / "SKILL.md").read_text(
-            encoding="utf-8"
-        )
-        if "book yes" not in text or "book no" not in text:
-            missing.append(info["slug"])
-    assert missing == [], "скиллы не называют ручку book: {}".format(missing)
-
-
 def test_both_subcommand_lists_name_every_subcommand():
     """Парадные списки падавана обязаны знать все тринадцать подкоманд.
 

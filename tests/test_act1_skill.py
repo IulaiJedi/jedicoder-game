@@ -124,7 +124,8 @@ def test_claude_opens_the_first_version_himself(skill):
     # Три системы: Linux, macOS и Linux внутри Windows.
     for opener in ("`xdg-open", "`open ", "`wslview", "`explorer.exe", "`cmd.exe /c start"):
         assert opener in quest, opener
-    # Порядок в Linux внутри Windows — тот же, что у движка (cli._openers).
+    # Порядок в Linux внутри Windows: xdg-open там находится и не срабатывает
+    # (microsoft/WSL#8892), поэтому первым идёт wslview.
     assert quest.index("`wslview") < quest.index("`explorer.exe") < quest.index(
         "`cmd.exe /c start")
     # Сначала открывает Claude, запасной путь словами — только потом.
@@ -179,7 +180,7 @@ def test_objection_is_only_for_quests_where_something_is_formulated(skill):
 
 
 def test_skill_has_no_dead_steps(skill):
-    """Вопрос про Книгу до первого ранга игра не печатает — и шага про него нет."""
+    """Книги в игре нет (0.12.3) — и шага про неё нет."""
     before = " ".join(section(skill, "Перед началом").split())
     assert "book" not in before and "Книг" not in before
     # Катсцена описана там, где её печатает игра: до списка квестов.

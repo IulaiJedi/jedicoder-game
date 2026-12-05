@@ -328,7 +328,7 @@ def test_cutscene_of_three_sentences_detected(tmp_path):
     )
 
 
-# --- (г) До первого ранга не звучат Книга, бот, привязка, клуб… ---------
+# --- (г) До первого ранга не звучат бот потока, привязка, клуб… ---------
 
 def test_first_rank_position_is_act_one():
     assert lint_content.FIRST_RANK_POSITION == 1
@@ -338,7 +338,6 @@ def test_first_rank_position_is_act_one():
     "Очко Тёмной стороны",
     "первый артефакт игры",
     "возьми Свиток",
-    "открой Книгу",
     "в клубе",
     "бот потока ждёт",
     "Бот потока выдаст ключ.",
@@ -360,13 +359,13 @@ def test_similar_words_are_not_early(text):
 
 def test_early_words_problems_respect_position():
     units = [
-        ("узел start", 0, "Открой Книгу."),
+        ("узел start", 0, "Вступи в клуб."),
         ("SKILL акта 1", 1, "Возьми Свиток."),
         ("катсцена act2", 2, "Возьми Свиток."),
     ]
     problems = lint_content.early_words_problems(units)
     assert len(problems) == 2
-    assert any("узел start" in p and "Книгу" in p for p in problems)
+    assert any("узел start" in p and "клуб" in p for p in problems)
     assert any("SKILL акта 1" in p and "Свиток" in p for p in problems)
     assert not any("act2" in p for p in problems)
 

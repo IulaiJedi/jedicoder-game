@@ -462,7 +462,7 @@ def test_the_line_waits_for_the_first_screen(save_path, jc):
     """Первой оказалась не `status`, а другая команда — строка не пропала."""
     put(save_path, previous_save())
 
-    code, out = jc("book")
+    code, out = jc("project")
     assert code == 0
     assert "порядок актов изменился" not in out
 

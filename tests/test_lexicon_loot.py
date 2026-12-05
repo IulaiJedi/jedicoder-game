@@ -308,7 +308,7 @@ def test_render_card_is_header_and_two_lines():
     assert lines[1].startswith("Самая маленькая версия продукта")
     assert lines[2] == "Пример: " + EXAMPLE
     assert "**" not in card  # разметка снята
-    assert "Зачем нужно" not in card  # остаётся Полке и Книге
+    assert "Зачем нужно" not in card  # остаётся Полке
     assert "Проверь" not in card
 
 

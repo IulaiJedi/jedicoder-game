@@ -249,7 +249,6 @@ python3 "$JC/lib/jedicoder/cli.py" scroll                  # выдать пам
 python3 "$JC/lib/jedicoder/cli.py" link abcd1234           # связать игру с ботом по ключу (ключ даёт /link в боте https://t.me/Jedicoderstore_bot)
 python3 "$JC/lib/jedicoder/cli.py" sync                    # отправить события боту прямо сейчас
 python3 "$JC/lib/jedicoder/cli.py" finale                  # карточка ранга и страница финала — когда закрыт Акт 5; раньше отвечает отказом
-python3 "$JC/lib/jedicoder/cli.py" book yes                # открывать ли страницу акта в браузере (вопрос — после первого ранга)
 python3 "$JC/lib/jedicoder/cli.py" reset                   # начать заново: показать, что уйдёт в архив; reset confirm — увести (только после «да» падавана)
 python3 "$JC/lib/jedicoder/cli.py" recipe                  # рецепт типа продукта: стек, грабли, что проверить
 python3 "$JC/lib/jedicoder/cli.py" root                    # корень плагина из маркера

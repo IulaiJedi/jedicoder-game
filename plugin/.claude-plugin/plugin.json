@@ -1,11 +1,11 @@
 {
   "name": "jedicoder",
   "description": "Игра по вайбкодингу с Claude Code: от первого запроса до своего продукта на своём компьютере и кода в трёх местах",
-  "version": "0.12.2",
+  "version": "0.12.3",
   "author": {
     "name": "Iulai Atangulov"
   },
-  "homepage": "https://jedicoder.store/game",
+  "homepage": "https://jedicoder.store/golokron",
   "license": "PolyForm-Noncommercial-1.0.0",
   "types": "./types/index.d.ts",
   "keywords": [

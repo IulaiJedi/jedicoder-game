@@ -35,7 +35,7 @@ import lint_content  # noqa: E402
 
 #: Команды, которым в перечне не место: они не на пути Акта 1 или необратимы.
 NEVER = (
-    "reset", "link", "sync", "finale", "track", "debrief", "book", "root",
+    "reset", "link", "sync", "finale", "track", "debrief", "root",
     "face", "artifact", "recipe", "tools", "tool",
 )
 
@@ -544,7 +544,7 @@ WHAT, PRODUCT_PLAN, BUILD, RUN, ACCEPT = (
 def walk_act4_by_tools(game, proj, call=None):
     """Акт 4 одними инструментами, ботом; что делает Claude, кладёт тест —
     как в `tests/test_act4_walkthrough.py`. Тип продукта записывает команда:
-    инструмента для неё нет, как и для ответа про Книгу."""
+    инструмента для неё нет."""
     from test_act4_walkthrough import (
         BOT, approve_plan, do_build, do_key, do_what,
     )
@@ -839,10 +839,9 @@ def test_every_way_to_close_a_quest_in_the_skill_is_a_tool(game):
 
 ACT2_SKILL = PLUGIN / "skills" / "act2-pamyat-i-sily" / "SKILL.md"
 
-#: Команды без инструмента: вопрос о Книге игра задаёт один раз, после
-#: первого ранга, а ключ от бота называют не все (правило перечня: команд,
-#: которые говорят с ботом, в нём нет).
-NO_TOOL = ("book", "link")
+#: Команды без инструмента: ключ от бота называют не все (правило перечня:
+#: команд, которые говорят с ботом, в нём нет). Ручки `book` с 0.12.3 нет.
+NO_TOOL = ("link",)
 
 
 @pytest.mark.parametrize("skill", [ACT1_SKILL, ACT2_SKILL],

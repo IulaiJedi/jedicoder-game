@@ -87,7 +87,7 @@ def _with_phantom_act(monkeypatch):
 def test_subcommands_declared():
     assert cli.SUBCOMMANDS == (
         "status", "contract", "enter", "check", "seen", "ack", "project", "track",
-        "artifact", "debrief", "scroll", "link", "sync", "finale", "book",
+        "artifact", "debrief", "scroll", "link", "sync", "finale",
         "root", "reset", "recipe", "face", "tools", "tool",
     )
 
@@ -329,14 +329,7 @@ def test_enter_act_persists(paths, capsys):
     assert data["acts"]["1"]["status"] == "in_progress"
 
 
-# --- Голокрон: катсцена, ссылка, разовый вопрос ------------------------
-
-def _book_line(out):
-    for line in out.splitlines():
-        if line.startswith("Книга — "):
-            return line
-    return None
-
+# --- Катсцена на входе в акт ------------------------------------------
 
 def test_enter_prints_cutscene_from_content(paths, capsys, content_root):
     """Тело катсцены сверяется с контент-ядром, а не с вырезанной строкой:
@@ -353,71 +346,6 @@ def test_enter_prints_cutscene_without_link_key(paths, capsys):
     assert code == 0
     assert st.load(paths["state_path"])["link_key"] is None
     assert "знакомишься с Claude Code" in out
-
-
-def test_enter_prints_book_link_without_key(paths, capsys, monkeypatch):
-    """Ссылка на Книгу — после первого ранга (ADR-0014): порог — ранг, а не
-    номер акта, поэтому Искатель слышит её и на входе в Акт 1."""
-    monkeypatch.setenv("JEDICODER_SITE_URL", "https://example.test")
-    st.save(_seeker_state(), paths["state_path"])
-    code, out = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert _book_line(out) == "Книга — те же акты страницами в браузере: https://example.test/kniga"
-
-
-def test_enter_prints_book_link_with_key(paths, capsys, monkeypatch):
-    """Ключ уходит сегментом пути: explorer.exe не открывает URL с '?'."""
-    monkeypatch.setenv("JEDICODER_SITE_URL", "https://example.test")
-    monkeypatch.setenv("JEDICODER_SYNC_URL", "http://127.0.0.1:1/x")
-    st.save(_seeker_state(), paths["state_path"])
-    assert run(["link", "testkey1"], paths, capsys)[0] == 0
-    code, out = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert _book_line(out) == "Книга — те же акты страницами в браузере: https://example.test/kniga/testkey1/1"
-
-
-def test_book_url_names_the_act(monkeypatch):
-    """Страж LOOP-04: у каждой главы свой адрес.
-
-    В живом прогоне `enter 2` напечатал ту же ссылку, что `enter 1`, и падаван
-    открыл главу первого акта, войдя во второй: номер акта в адрес не уезжал
-    вовсе. Долг BOOK-07 был объявлен закрытым при зелёном суите — потому что
-    ни один тест не сравнивал два адреса между собой.
-
-    Без ключа номер не подставляется намеренно: /kniga/2 попал бы в роут
-    kniga/:linkKey, «2» прочиталось бы как ключ, и вместо витрины падаван
-    получил бы «Эта глава не открылась».
-    """
-    monkeypatch.setenv("JEDICODER_SITE_URL", "https://example.test")
-    linked = {"link_key": "testkey1"}
-    first = cli._book_url(linked, 1)
-    second = cli._book_url(linked, 2)
-    assert first != second
-    assert first == "https://example.test/kniga/testkey1/1"
-    assert second == "https://example.test/kniga/testkey1/2"
-    assert cli._book_url(linked) == "https://example.test/kniga/testkey1"
-    assert cli._book_url({"link_key": None}, 2) == "https://example.test/kniga"
-
-
-def test_inside_golokron_book_is_not_offered(paths, capsys, monkeypatch):
-    """Внутри десктопного Голокрона Книга в браузере не предлагается.
-
-    Живой прогон 2026-09-10: падаван в Голокроне на входе в акт читал
-    «Голокрон — книга твоего пути в браузере, открывать?» — приложение, в
-    котором он сидит, предлагало открыть само себя в браузере. Сцена справа
-    показывает то же, что Книга; ни ссылки, ни вопроса, ни вкладки.
-    Флаг «спрошено» не ставится: выйдя в обычный терминал, падаван вопрос
-    услышит.
-    """
-    monkeypatch.setenv(cli.GOLOKRON_MARK, "1")
-    code, out = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert "Акт 1." in out
-    assert cli.BOOK_QUESTION not in out
-    assert "Книга" not in out
-    assert "браузер" not in out
-    assert "book_asked" not in st.load(paths["state_path"]) or \
-        st.load(paths["state_path"])["book_asked"] is not True
 
 
 # --- Тип продукта и рецепты (прогон падаваном 2026-09-10) ---
@@ -552,93 +480,6 @@ def test_reset_inside_golokron_says_to_restart(paths, capsys, monkeypatch):
     code, out = run(["reset", "confirm"], paths, capsys)
     assert code == 0
     assert "закрой Голокрон" in out
-
-
-def test_book_question_asked_once(paths, capsys):
-    st.save(_seeker_state(), paths["state_path"])
-    code, first = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert cli.BOOK_QUESTION in first and "Книга" in first
-    assert st.load(paths["state_path"])["book_asked"] is True
-    code, again = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert cli.BOOK_QUESTION not in again
-
-
-def test_book_handle_records_answer(paths, capsys):
-    assert run(["book", "yes"], paths, capsys)[0] == 0
-    assert st.load(paths["state_path"])["book_open"] is True
-    assert run(["book", "no"], paths, capsys)[0] == 0
-    assert st.load(paths["state_path"])["book_open"] is False
-
-
-def test_book_handle_rejects_garbage_without_touching_state(paths, capsys):
-    run(["book", "yes"], paths, capsys)
-    code, out = run(["book", "maybe"], paths, capsys)
-    assert code == 1
-    assert "yes" in out and "no" in out
-    assert st.load(paths["state_path"])["book_open"] is True
-
-
-def test_book_without_args_reports_current_answer(paths, capsys):
-    code, out = run(["book"], paths, capsys)
-    assert code == 0
-    assert "не отвечено" in out
-    run(["book", "yes"], paths, capsys)
-    code, out = run(["book"], paths, capsys)
-    assert code == 0 and "открывается сам" in out
-
-
-def test_missing_opener_binary_changes_nothing(paths, capsys, monkeypatch):
-    """HAND-03: не сработало — печатаем ссылку и молчим."""
-    monkeypatch.setattr(cli, "_openers", lambda: [["net-takogo-binarya"]])
-    run(["track", "craftsman"], paths, capsys)
-    run(["book", "yes"], paths, capsys)
-    capsys.readouterr()
-    code, out = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert "net-takogo-binarya" not in out
-
-
-def test_opener_raising_oserror_changes_nothing(paths, capsys, monkeypatch):
-    """Popen может не запуститься — это не повод ронять вход в акт."""
-    def boom(*args, **kwargs):
-        raise OSError("не запустилось")
-
-    monkeypatch.setattr(cli, "_openers", lambda: [["sh"]])
-    monkeypatch.setattr(cli.subprocess, "Popen", boom)
-    run(["track", "craftsman"], paths, capsys)
-    run(["book", "yes"], paths, capsys)
-    capsys.readouterr()
-    code, out = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert "не запустилось" not in out
-
-
-def test_opener_exploding_anywhere_is_swallowed(paths, capsys, monkeypatch):
-    """Закон хуков, применённый к опенеру: чужой сбой не мешает падавану.
-
-    _open_in_browser сам себя и стережёт — снаружи его исход не проверяет
-    никто, поэтому проверяем именно то, что он ничего не выпускает наружу.
-    """
-    def boom(*args, **kwargs):
-        raise RuntimeError("совсем всё сломалось")
-
-    monkeypatch.setattr(cli.shutil, "which", boom)
-    run(["track", "craftsman"], paths, capsys)
-    run(["book", "yes"], paths, capsys)
-    capsys.readouterr()
-    code, out = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert "сломалось" not in out
-
-
-def test_open_in_browser_never_raises(monkeypatch):
-    def boom(*args, **kwargs):
-        raise RuntimeError("любой сбой")
-
-    monkeypatch.setattr(cli, "_openers", boom)
-    assert cli._open_in_browser("https://example.test/kniga") is None
 
 
 def test_broken_act_content_does_not_break_enter(paths, capsys, tmp_path):
@@ -976,16 +817,6 @@ def test_map_names_the_recipes_deploy_path(paths, capsys, old_acts_open):
 BOT_URL = "https://t.me/Jedicoderstore_bot"
 
 
-def test_enter_names_the_bot_by_link(paths, capsys):
-    """«Ключ выдаёт бот командой /link» — какой бот, новичок не знает."""
-    st.save(_seeker_state(), paths["state_path"])
-    code, out = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    line = next(l for l in out.splitlines() if "/link" in l)
-    assert BOT_URL in line
-    assert "разворот" not in out
-
-
 def test_link_and_sync_name_the_bot_by_link(paths, capsys):
     code, out = run(["link"], paths, capsys)
     assert code == 1
@@ -1013,12 +844,6 @@ def test_markdown_names_the_same_bot_as_cli(doc):
     text = (ROOT / doc).read_text(encoding="utf-8")
     assert "/link" in text
     assert cli.BOT_URL in text
-
-
-def test_book_no_does_not_say_spread(paths, capsys):
-    code, out = run(["book", "no"], paths, capsys)
-    assert code == 0
-    assert "разворот" not in out
 
 
 @pytest.mark.parametrize("state", [
@@ -1988,31 +1813,6 @@ def test_missing_project_folder_does_not_mention_the_streak(paths, capsys):
     assert code == 0
     assert "серия" not in out.lower()
     assert "Папка проекта ещё не названа." in out
-
-
-def test_enter_1_does_not_ask_about_the_book(paths, capsys):
-    code, out = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert cli.BOOK_QUESTION not in out
-    assert _book_line(out) is None
-    assert st.load(paths["state_path"]).get("book_asked") is not True
-
-
-def test_enter_at_seeker_says_the_book_sentence_and_asks_once(paths, capsys, monkeypatch):
-    monkeypatch.setenv("JEDICODER_SITE_URL", "https://example.test")
-    st.save(_seeker_state(), paths["state_path"])
-    code, first = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert "Книга" in first and cli.BOOK_QUESTION in first
-    assert _book_line(first) == "Книга — те же акты страницами в браузере: https://example.test/kniga"
-    # Ручек на экране нет: ответ и ключ человек говорит Claude.
-    assert "book yes" not in first and "link <ключ>" not in first
-    assert cli.BOOK_KEY_HINT.format(cli.BOT_URL) in first
-    assert "потока" not in first
-    assert st.load(paths["state_path"])["book_asked"] is True
-    code, again = run(["enter", "1"], paths, capsys)
-    assert code == 0
-    assert cli.BOOK_QUESTION not in again
 
 
 def test_enter_names_the_move_not_the_artifact(paths, capsys):
